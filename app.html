@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <title>Work Metrics Logger</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+  <style>
+    /* --- Global Styles --- */
+    :root {
+      --primary-color: #007bff;
+      --secondary-color: #6c757d;
+      --bg-color: #f8f9fa;
+      --card-bg: #ffffff;
+      --text-color: #333;
+      --border-color: #dee2e6;
+      --danger-color: #dc3545;
+      --success-color: #28a745;
+      --warning-color: #ffc107;
+      --header-bg: #343a40;
+      --header-text: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 15px;
+    }
+
+    /* --- Page/View Hiding --- */
+    .view {
+      display: none;
+    }
+    .view.active {
+      display: block;
+    }
+
+    /* --- Loading Spinner --- */
+    #loadingSpinner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.8);
+      display: none; /* Toggled by JS */
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+    }
+
+    .spinner {
+      border: 8px solid var(--border-color);
+      border-top: 8px solid var(--primary-color);
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* --- Login/Register View --- */
+    #loginView, #registerView {
+      max-width: 400px;
+      margin: 100px auto;
+      padding: 2rem;
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+    .auth-form h2 {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      font-size: 1rem;
+    }
+    
+    .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 0.75rem;
+      border: none;
+      border-radius: 4px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background-color: var(--primary-color);
+      color: white;
+    }
+    .btn-primary:hover {
+      background-color: #0056b3;
+    }
+    .btn-secondary {
+      background-color: var(--secondary-color);
+      color: white;
+    }
+    .btn-danger {
+      background-color: var(--danger-color);
+      color: white;
+    }
+    .btn-warning {
+      background-color: var(--warning-color);
+      color: #333;
+    }
+    .btn-small {
+      width: auto;
+      padding: 0.5rem 1rem;
+      font-size: 0.9rem;
+      margin-right: 10px;
+    }
+    
+    .auth-toggle {
+      text-align: center;
+      margin-top: 1rem;
+    }
+    .auth-toggle a {
+      color: var(--primary-color);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .auth-toggle a:hover {
+      text-decoration: underline;
+    }
+    
+    #errorMessage {
+      color: var(--danger-color);
+      margin-bottom: 1rem;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    /* --- Main App View --- */
+    #appView {
+      display: none; /* Shown after login */
+    }
+
+    header {
+      background-color: var(--header-bg);
+      color: var(--header-text);
+      padding: 1rem 0;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    header .container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+    header h1 {
+      font-size: 1.5rem;
+      margin: 0;
+    }
+    #navbar {
+      list-style: none;
+      display: flex;
+    }
+    #navbar li {
+      margin-left: 15px;
+    }
+    #navbar a {
+      color: var(--header-text);
+      text-decoration: none;
+      font-weight: 600;
+      padding: 0.5rem;
+      border-radius: 4px;
+    }
+    #navbar a:hover, #navbar a.active {
+      background-color: rgba(255,255,255,0.1);
+    }
+    #logoutButton {
+      background: var(--danger-color);
+      padding: 0.5rem 1rem;
+    }
+
+    /* --- Page Content --- */
+    .page {
+      display: none;
+      padding-top: 20px;
+    }
+    .page.active {
+      display: block;
+    }
+
+    /* --- Cards --- */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+    }
+    .card h2 {
+      margin-top: 0;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.5rem;
+    }
+    .card h3 {
+      margin-top: 0;
+      margin-bottom: 1rem;
+      color: var(--primary-color);
+    }
+
+    /* Grid Layout for Stats */
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+    .stat-card {
+      background: #fdfdfd;
+      border: 1px solid #eef;
+      padding: 1rem;
+      border-radius: 5px;
+      text-align: center;
+    }
+    .stat-card-title {
+      font-size: 0.9rem;
+      color: var(--secondary-color);
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .stat-card-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--primary-color);
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+    th, td {
+      border: 1px solid var(--border-color);
+      padding: 0.75rem;
+      text-align: left;
+    }
+    th {
+      background-color: var(--bg-color);
+      font-weight: 600;
+    }
+    tbody tr:nth-child(even) {
+      background-color: #fdfdfd;
+    }
+
+    /* --- Modals --- */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background-color: rgba(0,0,0,0.5);
+    }
+    .modal-content {
+      background-color: var(--card-bg);
+      margin: 15% auto;
+      padding: 20px;
+      border: 1px solid #888;
+      width: 80%;
+      max-width: 500px;
+      border-radius: 8px;
+      position: relative;
+    }
+    .modal-close {
+      color: #aaa;
+      position: absolute;
+      top: 10px;
+      right: 20px;
+      font-size: 28px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .modal-close:hover {
+      color: #333;
+    }
+    .modal h2 {
+      margin-top: 0;
+    }
+
+    /* Break Timer Modal */
+    #breakTimerDisplay {
+      font-size: 3rem;
+      font-weight: 700;
+      text-align: center;
+      margin: 1.5rem 0;
+      color: var(--primary-color);
+    }
+    #breakTimerDisplay.overdue {
+      color: var(--danger-color);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+    #breakSummary {
+      text-align: center;
+      font-size: 1.1rem;
+      margin-top: 1rem;
+    }
+
+    /* --- Daily Entry Form --- */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+    }
+    #vipFields {
+      display: none; /* Toggled by JS */
+    }
+    
+    /* Rainbow Focus Effect */
+    @keyframes rainbow-outline {
+      0% { box-shadow: 0 0 5px 2px #ff0000; } /* Red */
+      14% { box-shadow: 0 0 5px 2px #ff7f00; } /* Orange */
+      28% { box-shadow: 0 0 5px 2px #ffff00; } /* Yellow */
+      42% { box-shadow: 0 0 5px 2px #00ff00; } /* Green */
+      57% { box-shadow: 0 0 5px 2px #0000ff; } /* Blue */
+      71% { box-shadow: 0 0 5px 2px #4b0082; } /* Indigo */
+      85% { box-shadow: 0 0 5px 2px #9400d3; } /* Violet */
+      100% { box-shadow: 0 0 5px 2px #ff0000; } /* Red */
+    }
+    .rainbow-focus:focus {
+      animation: rainbow-outline 2.5s linear infinite;
+      outline: none;
+      border-color: transparent;
+    }
+    
+    /* Announcement Banner */
+    #announcementBanner {
+      background-color: var(--warning-color);
+      color: #333;
+      padding: 1rem;
+      border-radius: 5px;
+      border: 1px solid #ffeeba;
+    }
+    #announcementBanner p {
+      margin: 0;
+    }
+    #announcementBanner strong {
+      display: block;
+      font-size: 1.1rem;
+    }
+    
+    /* Utility */
+    .text-center {
+      text-align: center;
+    }
+    .mt-1 { margin-top: 1rem; }
+    .mt-2 { margin-top: 2rem; }
+    .mb-1 { margin-bottom: 1rem; }
+    .mb-2 { margin-bottom: 2rem; }
+    .d-none { display: none; }
+    .d-block { display: block; }
+
+    /* Admin Analytics */
+    #adminAnalyticsView form {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+    #staffMultiSelect {
+      min-height: 100px;
+    }
+
+  </style>
+</head>
+<body>
+
+  <div id="loadingSpinner">
+    <div class="spinner"></div>
+  </div>
+
+  <div id="errorMessage"></div>
+
+  <div id="loginView" class="view active">
+    <form class="auth-form" id="loginForm">
+      <h2>Staff Login</h2>
+      <div class="form-group">
+        <label for="loginUsername">Username</label>
+        <input type="text" id="loginUsername" required>
+      </div>
+      <div class="form-group">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" required>
+      </div>
+      <button type="submit" class="btn btn-primary">Login</button>
+      <div class="auth-toggle">
+        Don't have an account? <a id="showRegister">Register</a>
+      </div>
+    </form>
+  </div>
+
+  <div id="registerView" class="view">
+    <form class="auth-form" id="registerForm">
+      <h2>Register</h2>
+      <div class="form-group">
+        <label for="registerEmail">Email (@auroramy.com)</label>
+        <input type="email" id="registerEmail" required pattern=".+@auroramy\.com$" title="Must be an @auroramy.com email.">
+      </div>
+      <div class="form-group">
+        <label for="registerUsername">Full Name (e.g., Debesh Roy)</label>
+        <input type="text" id="registerUsername" required>
+      </div>
+      <div class="form-group">
+        <label for="registerPassword">Password</label>
+        <input type="password" id="registerPassword" required>
+      </div>
+      <button type="submit" class="btn btn-primary">Register</button>
+      <div class="auth-toggle">
+        Already have an account? <a id="showLogin">Login</a>
+      </div>
+    </form>
+  </div>
+
+  <div id="appView">
+    <header>
+      <div class="container">
+        <h1>Work Logger</h1>
+        <ul id="navbar">
+          </ul>
+      </div>
+    </header>
+
+    <main class="container">
+      
+      <div id="dashboardView" class="page">
+        <div class="card" id="announcementBanner">
+          <strong>Latest Announcement</strong>
+          <p id="announcementMessage">Loading...</p>
+        </div>
+        
+        <div class="card">
+          <h2>Quick Actions</h2>
+          <button class="btn btn-primary btn-small" id="breakShort">Start Short Break</button>
+          <button class="btn btn-primary btn-small" id="breakLunch">Start Lunch Break</button>
+          <button class="btn btn-primary btn-small" id="breakDinner">Start Dinner Break</button>
+        </div>
+        
+        <div class="card">
+          <h2>Today's Entry</h2>
+          <div id="todaysEntryContent">
+            <p>You have not submitted an entry for today.</p>
+            <button class="btn btn-success btn-small mt-1" id="goToEntryForm">Submit Today's Entry</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>This Month's Personal Stats (from 1st)</h2>
+          <div class="grid-container" id="monthlyStatsGrid">
+            <div class="stat-card"><div class="stat-card-title">Total Chats</div><div class="stat-card-value" id="statTotalChats">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Avg Chats</div><div class="stat-card-value" id="statAvgChats">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total AID Cases</div><div class="stat-card-value" id="statTotalAID">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Avg AID Cases</div><div class="stat-card-value" id="statAvgAID">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Calls</div><div class="stat-card-value" id="statTotalCalls">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Emails</div><div class="stat-card-value" id="statTotalEmails">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Video Cases</div><div class="stat-card-value" id="statTotalVideo">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Avg Video Cases</div><div class="stat-card-value" id="statAvgVideo">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Other Tasks</div><div class="stat-card-value" id="statTotalOther">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Intercom Hours</div><div class="stat-card-value" id="statTotalIntercom">00:00:00</div></div>
+            <div class="stat-card"><div class="stat-card-title">Avg Sat. Rate</div><div class="stat-card-value" id="statAvgSatRate">0%</div></div>
+            <div class="stat-card"><div class="stat-card-title">Avg FRT</div><div class="stat-card-value" id="statAvgFRT">00:00:00</div></div>
+            <div class="stat-card"><div class="stat-card-title">Avg ART</div><div class="stat-card-value" id="statAvgART">00:00:00</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total QA Checks</div><div class="stat-card-value" id="statTotalQA">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Typing Checks</div><div class="stat-card-value" id="statTotalTyping">0</div></div>
+          </div>
+        </div>
+        
+        <div class="card">
+          <h2>Recent Break History (Last 2 Days)</h2>
+          <table id="breakHistoryTable">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Duration</th>
+              </tr>
+            </thead>
+            <tbody id="breakHistoryBody">
+              <tr><td colspan="5">No recent breaks.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="dailyEntryView" class="page">
+        <div class="card">
+          <h2>Submit Daily Entry</h2>
+          <p>Submitting for: <strong id="entryDate"></strong></p>
+          <form id="dailyEntryForm">
+            <div class="form-grid">
+              
+              <div class="form-group">
+                <label for="entryShift">Shift Time</label>
+                <select id="entryShift" class="rainbow-focus" required>
+                  <option value="">Select Shift</option>
+                  <option value="Morning">Morning</option>
+                  <option value="Mid">Mid</option>
+                  <option value="Evening">Evening</option>
+                  <option value="2nd Evening">2nd Evening</option>
+                  <option value="Night">Night</option>
+                  <option value="Day Off">Day Off</option>
+                  <option value="StandBy">StandBy</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="entryChatClosed">Chat Closed</label>
+                <input type="number" id="entryChatClosed" class="rainbow-focus" value="0" min="0">
+              </div>
+              <div class="form-group">
+                <label for="entryAIDCase">AID Case</label>
+                <input type="number" id="entryAIDCase" class="rainbow-focus" value="0" min="0">
+              </div>
+              <div class="form-group">
+                <label for="entryCall">Call</label>
+                <input type="number" id="entryCall" class="rainbow-focus" value="0" min="0">
+              </div>
+              <div class="form-group">
+                <label for="entryIntercomHours">Intercom login Hours</label>
+                <input type="text" id="entryIntercomHours" class="rainbow-focus time-picker" placeholder="HH:MM:SS" value="00:00:00">
+              </div>
+              <div class="form-group">
+                <label for="entrySatRate">Satisfaction rate (%)</label>
+                <input type="number" id="entrySatRate" class="rainbow-focus" value="0" min="0" max="100" step="0.1">
+              </div>
+              <div class="form-group">
+                <label for="entryFRT">FRT</label>
+                <input type="text" id="entryFRT" class="rainbow-focus time-picker" placeholder="HH:MM:SS" value="00:00:00">
+              </div>
+              <div class="form-group">
+                <label for="entryART">ART</label>
+                <input type="text" id="entryART" class="rainbow-focus time-picker" placeholder="HH:MM:SS" value="00:00:00">
+              </div>
+              <div class="form-group">
+                <label for="entryQACheck">QA Sheet Check</label>
+                <select id="entryQACheck" class="rainbow-focus">
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="entryTyping">Daily/Weekly Typing</label>
+                <select id="entryTyping" class="rainbow-focus">
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </div>
+
+              <div id="vipFields">
+                <div class="form-group">
+                  <label for="entryEmail">Email</label>
+                  <input type="number" id="entryEmail" class="rainbow-focus" value="0" min="0">
+                </div>
+                <div class="form-group">
+                  <label for="entryVideoCase">Video Case</label>
+                  <input type="number" id="entryVideoCase" class="rainbow-focus" value="0" min="0">
+                </div>
+              </div>
+              
+            </div> <div class="form-group mt-2">
+              <label>Other Tasks</label>
+              <button type="button" class="btn btn-secondary btn-small" id="addOtherTaskBtn">Add Other Task</button>
+              <div id="otherTaskSummary" class="mt-1">
+                <span id="otherTaskDescDisplay">Description: None</span> | 
+                <span id="otherTaskCountDisplay">Count: 0</span>
+              </div>
+              <input type="hidden" id="entryOtherTaskDesc" value="">
+              <input type="hidden" id="entryOtherTaskCount" value="0">
+            </div>
+
+            <div class="mt-2">
+              <button type="submit" class="btn btn-success">Submit Entry</button>
+              <button type="button" class="btn btn-secondary" id="cancelEntry">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      
+      <div id="rosterView" class="page">
+        <div class="card">
+          <h2>My Roster</h2>
+          <table id="rosterTable">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Shift</th>
+              </tr>
+            </thead>
+            <tbody id="rosterBody">
+              </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="adminDashboardView" class="page">
+        <h2>Admin Dashboard</h2>
+        
+        <div class="card">
+          <h3>Live Shift Roster (Today)</h3>
+          <table id="liveRosterTable">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Shift</th>
+                <th>Attendance</th>
+              </tr>
+            </thead>
+            <tbody id="liveRosterBody">
+              <tr><td colspan="3">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="card">
+          <h3>Live Team Totals (Today)</h3>
+          <div class="grid-container">
+            <div class="stat-card"><div class="stat-card-title">Total Chats</div><div class="stat-card-value" id="adminTotalChats">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total AID</div><div class="stat-card-value" id="adminTotalAID">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Calls</div><div class="stat-card-value" id="adminTotalCalls">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Emails</div><div class="stat-card-value" id="adminTotalEmails">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Video</div><div class="stat-card-value" id="adminTotalVideo">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Other Tasks</div><div class="stat-card-value" id="adminTotalOther">0</div></div>
+            <div class="stat-card"><div class="stat-card-title">Total Intercom</div><div class="stat-card-value" id="adminTotalIntercom">00:00:00</div></div>
+          </div>
+        </div>
+        
+        <div class="card">
+          <h3>Break Monitor (Today)</h3>
+          <table id="breakMonitorTable">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Username</th>
+                <th>Type</th>
+                <th>Duration</th>
+              </tr>
+            </thead>
+            <tbody id="breakMonitorBody">
+              <tr><td colspan="4">No breaks logged today.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      
+      <div id="adminAnalyticsView" class="page">
+        <div class="card">
+          <h2>Performance Analytics</h2>
+          <form id="analyticsForm">
+            <div class="form-group">
+              <label for="analyticsStartDate">Start Date</label>
+              <input type="date" id="analyticsStartDate" required>
+            </div>
+            <div class="form-group">
+              <label for="analyticsEndDate">End Date</label>
+              <input type="date" id="analyticsEndDate" required>
+            </div>
+            <div class="form-group">
+              <label for="staffMultiSelect">Staff Member(s)</label>
+              <select id="staffMultiSelect" multiple required size="5">
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Generate Report</button>
+          </form>
+        </div>
+        
+        <div class="card" id="analyticsResultsCard" style="display: none;">
+          <h3>Analytics Results</h3>
+          <div style="overflow-x: auto;">
+            <table id="analyticsResultsTable">
+              <thead id="analyticsResultsHead">
+                </thead>
+              <tbody id="analyticsResultsBody">
+                </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      
+      <div id="adminUserMgmtView" class="page">
+        <div class="card">
+          <h2>Add New User</h2>
+          <form id="addUserForm" class="form-grid">
+            <div class="form-group">
+              <label for="addEmail">Email</label>
+              <input type="email" id="addEmail" required pattern=".+@auroramy\.com$">
+            </div>
+            <div class="form-group">
+              <label for="addUsername">Username</label>
+              <input type="text" id="addUsername" required>
+            </div>
+            <div class="form-group">
+              <label for="addPassword">Password</label>
+              <input type="password" id="addPassword" required>
+            </div>
+            <div class="form-group">
+              <label for="addRole">Role</label>
+              <select id="addRole" required>
+                <option value="CS">CS</option>
+                <option value="AID">AID</option>
+                <option value="VIP CS">VIP CS</option>
+                <option value="PRIROTY">PRIROTY</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-success" style="align-self: end;">Add User</button>
+          </form>
+        </div>
+        
+        <div class="card">
+          <h2>All Users</h2>
+          <table id="allUsersTable">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody id="allUsersBody">
+              </tbody>
+          </table>
+        </div>
+      </div>
+      
+      <div id="adminDataCorrectionView" class="page">
+        <div class="card">
+          <h2>Data Correction</h2>
+          <form id="dataCorrectionSearchForm" class="form-grid">
+            <div class="form-group">
+              <label for="correctionUser">Select User</label>
+              <select id="correctionUser" required>
+                </select>
+            </div>
+            <div class="form-group">
+              <label for="correctionDate">Select Date</label>
+              <input type="date" id="correctionDate" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="align-self: end;">Fetch Entry</button>
+          </form>
+        </div>
+        
+        <div class="card" id="dataCorrectionEditCard" style="display: none;">
+          <h3>Edit Entry</h3>
+          <form id="dataCorrectionEditForm">
+            <input type="hidden" id="editRowIndex">
+            <input type="hidden" id="editOriginalTimestamp">
+            <input type="hidden" id="editOriginalEmail">
+            <input type="hidden" id="editOriginalUsername">
+            <input type="hidden" id="editOriginalRole">
+            <input type="hidden" id="editOriginalDateString">
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="editShift">Shift Time</label>
+                <select id="editShift" class="rainbow-focus" required>
+                  <option value="Morning">Morning</option>
+                  <option value="Mid">Mid</option>
+                  <option value="Evening">Evening</option>
+                  <option value="2nd Evening">2nd Evening</option>
+                  <option value="Night">Night</option>
+                  <option value="Day Off">Day Off</option>
+                  <option value="StandBy">StandBy</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="editChatClosed">Chat Closed</label>
+                <input type="number" id="editChatClosed" class="rainbow-focus" min="0">
+              </div>
+              <div class="form-group">
+                <label for="editAIDCase">AID Case</label>
+                <input type="number" id="editAIDCase" class="rainbow-focus" min="0">
+              </div>
+              <div class="form-group">
+                <label for="editCall">Call</label>
+                <input type="number" id="editCall" class="rainbow-focus" min="0">
+              </div>
+              <div class="form-group">
+                <label for="editIntercomHours">Intercom login Hours</label>
+                <input type="text" id="editIntercomHours" class="rainbow-focus time-picker" placeholder="HH:MM:SS">
+              </div>
+              <div class="form-group">
+                <label for="editSatRate">Satisfaction rate (%)</label>
+                <input type="number" id="editSatRate" class="rainbow-focus" min="0" max="100" step="0.1">
+              </div>
+              <div class="form-group">
+                <label for="editFRT">FRT</label>
+                <input type="text" id="editFRT" class="rainbow-focus time-picker" placeholder="HH:MM:SS">
+              </div>
+              <div class="form-group">
+                <label for="editART">ART</label>
+                <input type="text" id="editART" class="rainbow-focus time-picker" placeholder="HH:MM:SS">
+              </div>
+              <div class="form-group">
+                <label for="editQACheck">QA Sheet Check</label>
+                <select id="editQACheck" class="rainbow-focus">
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="editTyping">Daily/Weekly Typing</label>
+                <select id="editTyping" class="rainbow-focus">
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="editEmail">Email</label>
+                <input type="number" id="editEmail" class="rainbow-focus" min="0">
+              </div>
+              <div class="form-group">
+                <label for="editVideoCase">Video Case</label>
+                <input type="number" id="editVideoCase" class="rainbow-focus" min="0">
+              </div>
+              <div class="form-group">
+                <label for="editOtherTaskDesc">Other Task Description</label>
+                <input type="text" id="editOtherTaskDesc" class="rainbow-focus">
+              </div>
+              <div class="form-group">
+                <label for="editOtherTaskCount">Other Task Count</label>
+                <input type="number" id="editOtherTaskCount" class="rainbow-focus" min="0">
+              </div>
+            </div> <div class="mt-2">
+              <button type="submit" class="btn btn-warning">Update Entry</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      
+      <div id="adminAnnouncementsView" class="page">
+        <div class="card">
+          <h2>Post New Announcement</h2>
+          <form id="announcementForm">
+            <div class="form-group">
+              <label for="announcementMessageInput">Message</label>
+              <textarea id="announcementMessageInput" rows="5" class="rainbow-focus" style="width: 100%; font-family: inherit; font-size: 1rem; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 4px;" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-success">Post Announcement</button>
+          </form>
+        </div>
+      </div>
+
+    </main>
+  </div>
+  
+  <div id="breakModal" class="modal">
+    <div class="modal-content text-center">
+      <span class="modal-close" id="closeBreakModal">&times;</span>
+      <h2 id="breakModalTitle">Break in Progress</h2>
+      <div id="breakTimerDisplay">00:00:00</div>
+      <button class="btn btn-danger" id="endBreakBtn">End Break</button>
+      <div id="breakSummary" style="display: none;">
+        <h3>Break Logged!</h3>
+        <p id="breakSummaryText"></p>
+        <button class="btn btn-primary mt-1" id="closeBreakSummaryBtn">Close</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="otherTaskModal" class="modal">
+    <div class="modal-content">
+      <span class="modal-close" id="closeOtherTaskModal">&times;</span>
+      <h2>Add Other Task</h2>
+      <div class="form-group">
+        <label for="otherTaskDescInput">Task Description</label>
+        <input type="text" id="otherTaskDescInput" class="rainbow-focus" placeholder="e.g., Team Meeting">
+      </div>
+      <div class="form-group">
+        <label for="otherTaskCountInput">Task Count (e.g., number of tasks, or 1 for a single event)</label>
+        <input type="number" id="otherTaskCountInput" class="rainbow-focus" value="0" min="0">
+      </div>
+      <button class="btn btn-primary" id="saveOtherTaskBtn">Save Task</button>
+    </div>
+  </div>
+
+
+  <script>
+    // --- ============================================= ---
+    // --- IMPORTANT: PASTE YOUR DEPLOYED URL HERE     ---
+    // --- ============================================= ---
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwbAipMdcP05Jd0sgO8I9yr5Mj1D0f6VlkcDoWqSjqJLcULsM3BIDC0r9pjkohxcxx8/exec";
+    
+    
+    // --- GLOBAL STATE ---
+    let currentUser = null; // { email, username, role }
+    let activeNav = 'dashboardView'; // Tracks the current page
+    
+    // Break Timer state
+    let breakTimerInterval = null;
+    let breakStartTime = null;
+    let breakType = '';
+    let breakLimit = 0; // in seconds
+    
+    
+    // --- ============================================= ---
+    // --- NEW SERVER COMMUNICATION (replacing google.script.run)
+    // --- ============================================= ---
+    
+    /**
+     * Generic function to call our Apps Script backend.
+     * @param {string} action The name of the function to run in Code.gs
+     * @param {object} payload The data to send to the function
+     */
+    async function callAppsScript(action, payload = {}) {
+      showLoading();
+      
+      try {
+        const response = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          // We must stringify the *entire* request payload
+          body: JSON.stringify({ action: action, payload: payload }),
+          // We send as 'text/plain' because Apps Script has quirks with 'application/json'
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8',
+          },
+          mode: 'cors' // This is required for cross-origin requests
+        });
+        
+        if (!response.ok) {
+          throw new Error(`Network error: ${response.status} ${response.statusText}`);
+        }
+        
+        const result = await response.json();
+        
+        hideLoading();
+        
+        // Check for an error *returned* from the script
+        if (result.success === false) {
+          throw new Error(result.message);
+        }
+        
+        return result; // This is the successful data
+        
+      } catch (error) {
+        hideLoading();
+        // This catches both network errors and script-returned errors
+        throw error;
+      }
+    }
+
+
+    // --- UTILITY FUNCTIONS (No changes) ---
+    function showView(viewId) {
+      document.querySelectorAll('.view').forEach(view => {
+        view.classList.remove('active');
+      });
+      document.getElementById(viewId).classList.add('active');
+    }
+
+    function showPage(pageId) {
+      document.querySelectorAll('.page').forEach(page => {
+        page.classList.remove('active');
+      });
+      document.getElementById(pageId).classList.add('active');
+      document.querySelectorAll('#navbar a').forEach(a => {
+        a.classList.remove('active');
+        if (a.dataset.page === pageId) {
+          a.classList.add('active');
+        }
+      });
+      activeNav = pageId;
+    }
+
+    function showLoading() {
+      document.getElementById('loadingSpinner').style.display = 'flex';
+    }
+
+    function hideLoading() {
+      document.getElementById('loadingSpinner').style.display = 'none';
+    }
+
+    function showError(message) {
+      console.error(message);
+      const errorDiv = document.getElementById('errorMessage');
+      errorDiv.textContent = message;
+      errorDiv.style.display = 'block';
+      setTimeout(() => {
+        errorDiv.textContent = '';
+        errorDiv.style.display = 'none';
+      }, 5000);
+    }
+    
+    function showSuccess(message) {
+      const msgDiv = document.getElementById('errorMessage');
+      msgDiv.textContent = message;
+      msgDiv.style.color = 'var(--success-color)';
+      msgDiv.style.display = 'block';
+      setTimeout(() => {
+        msgDiv.textContent = '';
+        msgDiv.style.display = 'none';
+        msgDiv.style.color = 'var(--danger-color)';
+      }, 3000);
+    }
+    
+    function showModal(modalId) { document.getElementById(modalId).style.display = 'block'; }
+    function hideModal(modalId) { document.getElementById(modalId).style.display = 'none'; }
+    
+    function formatTime(totalSeconds) {
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return [hours, minutes, seconds].map(v => v.toString().padStart(2, '0')).join(':');
+    }
+    
+    function formatDisplayDate(dateInput) {
+      if (!dateInput) return "N/A";
+      try {
+        return new Date(dateInput).toLocaleString();
+      } catch (e) {
+        return dateInput;
+      }
+    }
+    
+    function getTodayForInput() {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    // --- INITIALIZATION (No changes) ---
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('loginForm').addEventListener('submit', handleLogin);
+      document.getElementById('registerForm').addEventListener('submit', handleRegister);
+      document.getElementById('showRegister').addEventListener('click', () => showView('registerView'));
+      document.getElementById('showLogin').addEventListener('click', () => showView('loginView'));
+      
+      flatpickr(".time-picker", { enableTime: true, noCalendar: true, dateFormat: "H:i:S", time_24hr: true, defaultDate: "00:00:00" });
+      
+      const today = getTodayForInput();
+      document.getElementById('analyticsStartDate').value = today;
+      document.getElementById('analyticsEndDate').value = today;
+      document.getElementById('correctionDate').value = today;
+
+      document.getElementById('closeBreakModal').addEventListener('click', () => hideModal('breakModal'));
+      document.getElementById('closeOtherTaskModal').addEventListener('click', () => hideModal('otherTaskModal'));
+      
+      document.getElementById('dailyEntryForm').addEventListener('submit', handleSubmitEntry);
+      document.getElementById('cancelEntry').addEventListener('click', () => showPage('dashboardView'));
+      document.getElementById('addOtherTaskBtn').addEventListener('click', () => showModal('otherTaskModal'));
+      document.getElementById('saveOtherTaskBtn').addEventListener('click', saveOtherTask);
+      document.getElementById('goToEntryForm').addEventListener('click', loadDailyEntryForm);
+      
+      document.getElementById('breakShort').addEventListener('click', () => handleBreakTimer('Short Break', 10 * 60));
+      document.getElementById('breakLunch').addEventListener('click', () => handleBreakTimer('Lunch Break', 60 * 60));
+      document.getElementById('breakDinner').addEventListener('click', () => handleBreakTimer('Dinner Break', 60 * 60));
+      document.getElementById('endBreakBtn').addEventListener('click', stopBreakTimer);
+      document.getElementById('closeBreakSummaryBtn').addEventListener('click', () => {
+        hideModal('breakModal');
+        document.getElementById('breakSummary').style.display = 'none';
+        document.getElementById('endBreakBtn').style.display = 'block';
+        document.getElementById('breakTimerDisplay').classList.remove('overdue');
+      });
+      
+      document.getElementById('adminDashboardView').addEventListener('click', loadAdminDashboard);
+      document.getElementById('analyticsForm').addEventListener('submit', handleAnalyticsForm);
+      document.getElementById('addUserForm').addEventListener('submit', handleAddNewUser);
+      document.getElementById('dataCorrectionSearchForm').addEventListener('submit', handleDataCorrectionSearch);
+      document.getElementById('dataCorrectionEditForm').addEventListener('submit', handleUpdateEntry);
+      document.getElementById('announcementForm').addEventListener('submit', handlePostAnnouncement);
+    });
+    
+    // --- AUTHENTICATION (RE-WRITTEN) ---
+    
+    async function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('loginUsername').value;
+      const password = document.getElementById('loginPassword').value;
+      
+      try {
+        const response = await callAppsScript('loginUser', { username, password });
+        onLoginSuccess(response); // Call original success handler
+      } catch (error) {
+        onAuthFailure(error); // Call original failure handler
+      }
+    }
+    
+    async function handleRegister(e) {
+      e.preventDefault();
+      const email = document.getElementById('registerEmail').value;
+      const username = document.getElementById('registerUsername').value;
+      const password = document.getElementById('registerPassword').value;
+      
+      try {
+        const response = await callAppsScript('registerUser', { email, username, password });
+        onRegisterSuccess(response);
+      } catch (error) {
+        onAuthFailure(error);
+      }
+    }
+    
+    function onLoginSuccess(response) {
+      if (response.success) {
+        currentUser = response.user;
+        showView('appView');
+        setupNavbar();
+        loadUserDashboard();
+      } else {
+        showError(response.message);
+      }
+    }
+    
+    function onRegisterSuccess(response) {
+      if (response.success) {
+        showSuccess(response.message);
+        showView('loginView');
+      } else {
+        showError(response.message);
+      }
+    }
+    
+    function onAuthFailure(error) {
+      showError(error.message);
+    }
+    
+    function handleLogout() {
+      currentUser = null;
+      showView('loginView');
+      document.getElementById('navbar').innerHTML = '';
+    }
+    
+    // --- NAVIGATION & PAGE LOADING (RE-WRITTEN) ---
+    
+    function setupNavbar() {
+      const nav = document.getElementById('navbar');
+      nav.innerHTML = `
+        <li><a href="#" data-page="dashboardView">Dashboard</a></li>
+        <li><a href="#" data-page="dailyEntryView">Daily Entry</a></li>
+        <li><a href="#" data-page="rosterView">My Roster</a></li>
+      `;
+      if (currentUser.role === 'Admin') {
+        nav.innerHTML += `
+          <li><a href="#" data-page="adminDashboardView">Admin Dash</a></li>
+          <li><a href="#" data-page="adminAnalyticsView">Analytics</a></li>
+          <li><a href="#" data-page="adminUserMgmtView">User Mgmt</a></li>
+          <li><a href="#" data-page="adminDataCorrectionView">Data Correction</a></li>
+          <li><a href="#" data-page="adminAnnouncementsView">Announcements</a></li>
+        `;
+      }
+      nav.innerHTML += `<li><a href="#" id="logoutButton">Logout</a></li>`;
+      
+      document.getElementById('logoutButton').addEventListener('click', handleLogout);
+      nav.querySelectorAll('a[data-page]').forEach(a => {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          const pageId = e.target.dataset.page;
+          switch(pageId) {
+            case 'dashboardView': loadUserDashboard(); break;
+            case 'dailyEntryView': loadDailyEntryForm(); break;
+            case 'rosterView': loadRoster(); break;
+            case 'adminDashboardView': loadAdminDashboard(); break;
+            case 'adminAnalyticsView': loadAdminAnalyticsPage(); break;
+            case 'adminUserMgmtView': loadUserManagement(); break;
+            case 'adminDataCorrectionView': loadDataCorrectionPage(); break;
+            case 'adminAnnouncementsView': showPage('adminAnnouncementsView'); break;
+          }
+        });
+      });
+      showPage(activeNav);
+    }
+    
+    async function loadUserDashboard() {
+      showPage('dashboardView');
+      try {
+        const response = await callAppsScript('getUserDashboardData', { email: currentUser.email, username: currentUser.username });
+        populateDashboard(response);
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    function populateDashboard(response) {
+      if (!response.success) return showError(response.message);
+      
+      const data = response.data;
+      document.getElementById('announcementMessage').innerHTML = `${data.latestAnnouncement.Message}<br><small>Posted by: ${data.latestAnnouncement.PostedBy || 'System'} on ${formatDisplayDate(data.latestAnnouncement.Timestamp)}</small>`;
+      
+      if (data.todaysEntry) {
+        document.getElementById('todaysEntryContent').innerHTML = `<p><strong>Your entry for today (Shift: ${data.todaysEntry.Shift}) has been submitted.</strong></p><p>Chats: ${data.todaysEntry['Chat Closed']}, AID: ${data.todaysEntry['AID Case']}, Calls: ${data.todaysEntry['Call']}</p><small>To make changes, please contact an Admin for Data Correction.</small>`;
+      } else {
+         document.getElementById('todaysEntryContent').innerHTML = `<p>You have not submitted an entry for today.</p><button class="btn btn-success btn-small mt-1" id="goToEntryForm">Submit Today's Entry</button>`;
+         document.getElementById('goToEntryForm').addEventListener('click', loadDailyEntryForm);
+      }
+      
+      const stats = data.monthlyStats;
+      document.getElementById('statTotalChats').textContent = stats.totalChats;
+      document.getElementById('statAvgChats').textContent = stats.avgChats;
+      document.getElementById('statTotalAID').textContent = stats.totalAID;
+      document.getElementById('statAvgAID').textContent = stats.avgAID;
+      document.getElementById('statTotalCalls').textContent = stats.totalCalls;
+      document.getElementById('statTotalEmails').textContent = stats.totalEmails;
+      document.getElementById('statTotalVideo').textContent = stats.totalVideo;
+      document.getElementById('statAvgVideo').textContent = stats.avgVideo;
+      document.getElementById('statTotalOther').textContent = stats.totalOther;
+      document.getElementById('statTotalIntercom').textContent = stats.totalIntercom;
+      document.getElementById('statAvgSatRate').textContent = stats.avgSatRate;
+      document.getElementById('statAvgFRT').textContent = stats.avgFRT;
+      document.getElementById('statAvgART').textContent = stats.avgART;
+      document.getElementById('statTotalQA').textContent = stats.totalQA;
+      document.getElementById('statTotalTyping').textContent = stats.totalTyping;
+      
+      const breakBody = document.getElementById('breakHistoryBody');
+      if (data.breakHistory.length > 0) {
+        breakBody.innerHTML = data.breakHistory.map(br => `<tr><td>${formatDisplayDate(br.Timestamp)}</td><td>${br['Break Type']}</td><td>${br['Start Time']}</td><td>${br['End Time']}</td><td>${br.Duration}</td></tr>`).join('');
+      } else {
+        breakBody.innerHTML = `<tr><td colspan="5">No recent breaks.</td></tr>`;
+      }
+      
+      const rosterBody = document.getElementById('rosterBody');
+      if (data.userRoster && !data.userRoster.Message) {
+        rosterBody.innerHTML = `<tr><td>Monday</td><td>${data.userRoster.Monday || ''}</td></tr><tr><td>Tuesday</td><td>${data.userRoster.Tuesday || ''}</td></tr><tr><td>Wednesday</td><td>${data.userRoster.Wednesday || ''}</td></tr><tr><td>Thursday</td><td>${data.userRoster.Thursday || ''}</td></tr><tr><td>Friday</td><td>${data.userRoster.Friday || ''}</td></tr><tr><td>Saturday</td><td>${data.userRoster.Saturday || ''}</td></tr><tr><td>Sunday</td><td>${data.userRoster.Sunday || ''}</td></tr>`;
+      } else {
+        rosterBody.innerHTML = `<tr><td colspan="2">${data.userRoster.Message || 'Roster not found.'}</td></tr>`;
+      }
+    }
+    
+    function loadRoster() { showPage('rosterView'); }
+    function onFailure(error) { showError(error.message); }
+    
+    // --- DAILY ENTRY (RE-WRITTEN) ---
+    
+    function loadDailyEntryForm() {
+      showPage('dailyEntryView');
+      document.getElementById('entryDate').textContent = new Date().toLocaleDateString();
+      document.getElementById('dailyEntryForm').reset();
+      document.getElementById('entryOtherTaskDesc').value = '';
+      document.getElementById('entryOtherTaskCount').value = '0';
+      document.getElementById('otherTaskDescDisplay').textContent = 'Description: None';
+      document.getElementById('otherTaskCountDisplay').textContent = 'Count: 0';
+      const vipFields = document.getElementById('vipFields');
+      if (currentUser.role === 'VIP CS' || currentUser.role === 'PRIROTY') {
+        vipFields.style.display = 'block';
+      } else {
+        vipFields.style.display = 'none';
+      }
+    }
+    
+    function saveOtherTask() {
+      const desc = document.getElementById('otherTaskDescInput').value;
+      const count = document.getElementById('otherTaskCountInput').value;
+      document.getElementById('entryOtherTaskDesc').value = desc;
+      document.getElementById('entryOtherTaskCount').value = count;
+      document.getElementById('otherTaskDescDisplay').textContent = `Description: ${desc || 'None'}`;
+      document.getElementById('otherTaskCountDisplay').textContent = `Count: ${count || 0}`;
+      hideModal('otherTaskModal');
+    }
+    
+    async function handleSubmitEntry(e) {
+      e.preventDefault();
+      const entryData = {
+        "Shift": document.getElementById('entryShift').value,
+        "Chat Closed": document.getElementById('entryChatClosed').value,
+        "AID Case": document.getElementById('entryAIDCase').value,
+        "Call": document.getElementById('entryCall').value,
+        "Intercom login Hours": document.getElementById('entryIntercomHours').value,
+        "Satisfaction rate": document.getElementById('entrySatRate').value,
+        "FRT": document.getElementById('entryFRT').value,
+        "ART": document.getElementById('entryART').value,
+        "QA Sheet Check": document.getElementById('entryQACheck').value,
+        "Daily/Weekly Typing": document.getElementById('entryTyping').value,
+        "Other Task Description": document.getElementById('entryOtherTaskDesc').value,
+        "Other Task Count": document.getElementById('entryOtherTaskCount').value,
+        "Email": document.getElementById('entryEmail').value,
+        "Video Case": document.getElementById('entryVideoCase').value
+      };
+      
+      try {
+        const response = await callAppsScript('submitDailyEntry', { entryData, user: currentUser });
+        onEntrySuccess(response);
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    function onEntrySuccess(response) {
+      if (response.success) {
+        showSuccess(response.message);
+        loadUserDashboard();
+      } else {
+        showError(response.message);
+      }
+    }
+    
+    // --- BREAK TIMERS (RE-WRITTEN) ---
+    
+    function handleBreakTimer(type, limitInSeconds) {
+      breakType = type;
+      breakStartTime = new Date();
+      breakLimit = limitInSeconds;
+      document.getElementById('breakModalTitle').textContent = `${breakType} in Progress`;
+      document.getElementById('breakTimerDisplay').textContent = '00:00:00';
+      document.getElementById('breakTimerDisplay').classList.remove('overdue');
+      document.getElementById('breakSummary').style.display = 'none';
+      document.getElementById('endBreakBtn').style.display = 'block';
+      showModal('breakModal');
+      breakTimerInterval = setInterval(() => {
+        const now = new Date();
+        const elapsedSeconds = Math.floor((now - breakStartTime) / 1000);
+        document.getElementById('breakTimerDisplay').textContent = formatTime(elapsedSeconds);
+        if (elapsedSeconds > breakLimit) {
+          document.getElementById('breakTimerDisplay').classList.add('overdue');
+        }
+      }, 1000);
+    }
+    
+    async function stopBreakTimer() {
+      clearInterval(breakTimerInterval);
+      const endTime = new Date();
+      const durationSeconds = Math.floor((endTime - breakStartTime) / 1000);
+      const durationString = formatTime(durationSeconds);
+      
+      const breakData = {
+        user: currentUser,
+        breakType: breakType,
+        startTime: breakStartTime.toLocaleTimeString(),
+        endTime: endTime.toLocaleTimeString(),
+        duration: durationString
+      };
+      
+      try {
+        await callAppsScript('logBreak', { breakData });
+        document.getElementById('breakSummaryText').textContent = `Type: ${breakType} | Duration: ${durationString}`;
+        document.getElementById('breakSummary').style.display = 'block';
+        document.getElementById('endBreakBtn').style.display = 'none';
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    // --- ADMIN FUNCTIONS (RE-WRITTEN) ---
+    
+    async function loadAdminDashboard() {
+      if (currentUser.role !== 'Admin') return;
+      showPage('adminDashboardView');
+      try {
+        const response = await callAppsScript('getAdminDashboardData');
+        populateAdminDashboard(response);
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    function populateAdminDashboard(response) {
+      if (!response.success) return showError(response.message);
+      const data = response.data;
+      const rosterBody = document.getElementById('liveRosterBody');
+      if (data.liveRoster.length > 0) {
+        rosterBody.innerHTML = data.liveRoster.map(r => `<tr><td>${r.username}</td><td>${r.shift}</td><td><span style="color: ${r.attendance === 'IN' ? 'var(--success-color)' : 'var(--danger-color)'}; font-weight: bold;">${r.attendance}</span></td></tr>`).join('');
+      } else {
+        rosterBody.innerHTML = `<tr><td colspan="3">No entries submitted today.</td></tr>`;
+      }
+      const totals = data.teamTotals;
+      document.getElementById('adminTotalChats').textContent = totals.chats;
+      document.getElementById('adminTotalAID').textContent = totals.aid;
+      document.getElementById('adminTotalCalls').textContent = totals.calls;
+      document.getElementById('adminTotalEmails').textContent = totals.emails;
+      document.getElementById('adminTotalVideo').textContent = totals.video;
+      document.getElementById('adminTotalOther').textContent = totals.other;
+      document.getElementById('adminTotalIntercom').textContent = totals.intercomTotal;
+      const breakBody = document.getElementById('breakMonitorBody');
+      if (data.todayBreaks.length > 0) {
+        breakBody.innerHTML = data.todayBreaks.map(br => `<tr><td>${new Date(br.Timestamp).toLocaleTimeString()}</td><td>${br.Username}</td><td>${br['Break Type']}</td><td>${br.Duration}</td></tr>`).join('');
+      } else {
+        breakBody.innerHTML = `<tr><td colspan="4">No breaks logged today.</td></tr>`;
+      }
+    }
+    
+    async function loadAdminAnalyticsPage() {
+      if (currentUser.role !== 'Admin') return;
+      showPage('adminAnalyticsView');
+      try {
+        const response = await callAppsScript('getAllUsers');
+        if (response.success) {
+          const select = document.getElementById('staffMultiSelect');
+          select.innerHTML = response.users.map(u => `<option value="${u.username}">${u.username}</option>`).join('');
+        }
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    async function handleAnalyticsForm(e) {
+      e.preventDefault();
+      const startDate = document.getElementById('analyticsStartDate').value;
+      const endDate = document.getElementById('analyticsEndDate').value;
+      const usernames = Array.from(document.getElementById('staffMultiSelect').selectedOptions).map(opt => opt.value);
+      if (usernames.length === 0) return showError("Please select at least one staff member.");
+      
+      try {
+        const response = await callAppsScript('getPerformanceAnalytics', { startDate, endDate, usernames });
+        populateAnalyticsTable(response);
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    function populateAnalyticsTable(response) {
+      if (!response.success) return showError(response.message);
+      const data = response.data;
+      const headers = ["Username", "Entries", "Total Chats", "Avg Chats", "Total AID", "Avg AID", "Total Calls", "Total Emails", "Total Video", "Total Other", "Total Intercom", "Avg Sat. Rate", "Avg FRT", "Avg ART", "Total QA", "Total Typing"];
+      document.getElementById('analyticsResultsHead').innerHTML = `<tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
+      const tableBody = document.getElementById('analyticsResultsBody');
+      tableBody.innerHTML = '';
+      for (const username in data) {
+        const stats = data[username];
+        tableBody.innerHTML += `<tr><td>${username}</td><td>${stats.entries}</td><td>${stats.totalChats}</td><td>${stats.avgChats}</td><td>${stats.totalAID}</td><td>${stats.avgAID}</td><td>${stats.totalCalls}</td><td>${stats.totalEmails}</td><td>${stats.totalVideo}</td><td>${stats.totalOther}</td><td>${stats.totalIntercom}</td><td>${stats.avgSatRate}</td><td>${stats.avgFRT}</td><td>${stats.avgART}</td><td>${stats.totalQA}</td><td>${stats.totalTyping}</td></tr>`;
+      }
+      document.getElementById('analyticsResultsCard').style.display = 'block';
+    }
+    
+    async function loadUserManagement() {
+      if (currentUser.role !== 'Admin') return;
+      showPage('adminUserMgmtView');
+      try {
+        const response = await callAppsScript('getAllUsers');
+        populateUserManagement(response);
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    function populateUserManagement(response) {
+      if (!response.success) return showError(response.message);
+      const body = document.getElementById('allUsersBody');
+      body.innerHTML = response.users.map(u => `<tr><td>${u.username}</td><td>${u.email}</td><td>${u.role}</td></tr>`).join('');
+    }
+    
+    async function handleAddNewUser(e) {
+      e.preventDefault();
+      const email = document.getElementById('addEmail').value;
+      const username = document.getElementById('addUsername').value;
+      const password = document.getElementById('addPassword').value;
+      const role = document.getElementById('addRole').value;
+      
+      try {
+        const response = await callAppsScript('addNewUser', { email, username, password, role });
+        if (response.success) {
+          showSuccess(response.message);
+          document.getElementById('addUserForm').reset();
+          loadUserManagement();
+        } else {
+          showError(response.message);
+        }
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    async function loadDataCorrectionPage() {
+      if (currentUser.role !== 'Admin') return;
+      showPage('adminDataCorrectionView');
+      document.getElementById('dataCorrectionEditCard').style.display = 'none';
+      try {
+        const response = await callAppsScript('getAllUsers');
+        if (response.success) {
+          const select = document.getElementById('correctionUser');
+          select.innerHTML = '<option value="">Select a user</option>' + response.users.map(u => `<option value="${u.username}">${u.username}</option>`).join('');
+        }
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    async function handleDataCorrectionSearch(e) {
+      e.preventDefault();
+      const username = document.getElementById('correctionUser').value;
+      const dateString = document.getElementById('correctionDate').value;
+      try {
+        const response = await callAppsScript('getEntryForCorrection', { username, dateString });
+        populateDataCorrectionForm(response);
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    function populateDataCorrectionForm(response) {
+      if (!response.success) {
+        document.getElementById('dataCorrectionEditCard').style.display = 'none';
+        return showError(response.message);
+      }
+      const entry = response.entry;
+      document.getElementById('editRowIndex').value = entry._rowIndex;
+      document.getElementById('editOriginalTimestamp').value = entry.Timestamp;
+      document.getElementById('editOriginalEmail').value = entry.Email;
+      document.getElementById('editOriginalUsername').value = entry.Username;
+      document.getElementById('editOriginalRole').value = entry.Role;
+      document.getElementById('editOriginalDateString').value = entry.DateString;
+      document.getElementById('editShift').value = entry.Shift || '';
+      document.getElementById('editChatClosed').value = entry['Chat Closed'] || 0;
+      document.getElementById('editAIDCase').value = entry['AID Case'] || 0;
+      document.getElementById('editCall').value = entry.Call || 0;
+      document.getElementById('editEmail').value = entry.Email || 0;
+      document.getElementById('editVideoCase').value = entry['Video Case'] || 0;
+      document.getElementById('editIntercomHours').value = entry['Intercom login Hours'] || '00:00:00';
+      document.getElementById('editSatRate').value = entry['Satisfaction rate'] || 0;
+      document.getElementById('editFRT').value = entry.FRT || '00:00:00';
+      document.getElementById('editART').value = entry.ART || '00:00:00';
+      document.getElementById('editQACheck').value = entry['QA Sheet Check'] || 'No';
+      document.getElementById('editTyping').value = entry['Daily/Weekly Typing'] || 'No';
+      document.getElementById('editOtherTaskDesc').value = entry['Other Task Description'] || '';
+      document.getElementById('editOtherTaskCount').value = entry['Other Task Count'] || 0;
+      
+      flatpickr("#editIntercomHours, #editFRT, #editART", { enableTime: true, noCalendar: true, dateFormat: "H:i:S", time_24hr: true });
+      document.getElementById('dataCorrectionEditCard').style.display = 'block';
+    }
+    
+    async function handleUpdateEntry(e) {
+      e.preventDefault();
+      const rowIndex = document.getElementById('editRowIndex').value;
+      const updatedEntry = {
+        Timestamp: document.getElementById('editOriginalTimestamp').value,
+        Email: document.getElementById('editOriginalEmail').value,
+        Username: document.getElementById('editOriginalUsername').value,
+        Role: document.getElementById('editOriginalRole').value,
+        DateString: document.getElementById('editOriginalDateString').value,
+        "Shift": document.getElementById('editShift').value,
+        "Chat Closed": document.getElementById('editChatClosed').value,
+        "AID Case": document.getElementById('editAIDCase').value,
+        "Call": document.getElementById('editCall').value,
+        "Email": document.getElementById('editEmail').value,
+        "Video Case": document.getElementById('editVideoCase').value,
+        "Intercom login Hours": document.getElementById('editIntercomHours').value,
+        "Satisfaction rate": document.getElementById('editSatRate').value,
+        "FRT": document.getElementById('editFRT').value,
+        "ART": document.getElementById('editART').value,
+        "QA Sheet Check": document.getElementById('editQACheck').value,
+        "Daily/Weekly Typing": document.getElementById('editTyping').value,
+        "Other Task Description": document.getElementById('editOtherTaskDesc').value,
+        "Other Task Count": document.getElementById('editOtherTaskCount').value
+      };
+      
+      try {
+        const response = await callAppsScript('updateDailyEntry', { entryData: updatedEntry, rowIndex });
+        if (response.success) {
+          showSuccess(response.message);
+          document.getElementById('dataCorrectionEditCard').style.display = 'none';
+        } else {
+          showError(response.message);
+        }
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+    
+    async function handlePostAnnouncement(e) {
+      e.preventDefault();
+      const message = document.getElementById('announcementMessageInput').value;
+      try {
+        const response = await callAppsScript('postAnnouncement', { message, postedBy: currentUser.username });
+        if (response.success) {
+          showSuccess(response.message);
+          document.getElementById('announcementForm').reset();
+        } else {
+          showError(response.message);
+        }
+      } catch (error) {
+        onFailure(error);
+      }
+    }
+
+  </script>
+
+</body>
+</html>
